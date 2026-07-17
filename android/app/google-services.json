@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "23211911286",
+    "project_id": "diviniq-5c0d0",
+    "storage_bucket": "diviniq-5c0d0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:23211911286:android:f33382d5c8ade828f51757",
+        "android_client_info": {
+          "package_name": "com.astrologer.diviniq"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3DGHA0c3d0Gf-8VZir-TXAI3sU675z1Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:23211911286:android:06eb4df997e654fef51757",
+        "android_client_info": {
+          "package_name": "com.diviniq.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3DGHA0c3d0Gf-8VZir-TXAI3sU675z1Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
