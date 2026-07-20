@@ -1,7 +1,10 @@
 import 'package:astrologer_app/service/PermissionService.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:astrologer_app/features/account/LoginScreen.dart';
+import 'package:astrologer_app/MainNavScreen.dart';
 import 'package:astrologer_app/features/HomeScreen.dart';
+import 'package:astrologer_app/service/localStorageService.dart';
 
 
 class PermissionScreen extends StatefulWidget {
@@ -14,28 +17,32 @@ class PermissionScreen extends StatefulWidget {
 class _PermissionScreenState extends State<PermissionScreen> {
   bool _loading = false;
 
-  Future<void> _enablePermissions() async {
-    setState(() => _loading = true);
+ Future<void> _enablePermissions() async {
+  setState(() => _loading = true);
 
-    await PermissionService.requestAllPermissions();
+  await PermissionService.requestAllPermissions();
+  final granted = await PermissionService.areAllPermissionsGranted();
 
-    final granted = await PermissionService.areAllPermissionsGranted();
+  setState(() => _loading = false);
 
-    setState(() => _loading = false);
+  if (!mounted) return;
 
-    if (granted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please allow all permissions to continue'),
-        ),
-      );
-    }
+  if (granted) {
+    final loggedIn = await LocalStorageService().isLoggedIn();
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (_) => loggedIn ? MainNavScreen() : LoginScreen(),
+      ),
+      (route) => false,
+    );
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Please allow all permissions to continue')),
+    );
   }
+}
 
   Widget _permissionTile(IconData icon, String title) {
     return Container(

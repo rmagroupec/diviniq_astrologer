@@ -156,6 +156,7 @@ class AudioCallProvider extends ChangeNotifier {
     );
 
     _listenCallSession(channelId);
+    _startStatusPolling();
   }
 
   // ================= FIREBASE SYNC =================
@@ -250,6 +251,30 @@ class AudioCallProvider extends ChangeNotifier {
     _safeNotify();
   }
 
+Timer? _statusPollTimer;
+
+void _startStatusPolling() {
+  _statusPollTimer?.cancel();
+  _statusPollTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+    if (_channelId == null || _sessionEnded) return;
+    try {
+      final snap = await _chatService.getCallSessionOnce(_channelId!);
+      if (_endStatuses.contains(snap.status)) {
+        print(snap);
+        final reason = switch (snap.status) {
+          'end_user' => 'Call has been ended by User',
+          'reject_user' => 'Call was declined by the user.',
+          'wallet_empty' => "User's wallet balance is exhausted.",
+          'rejected' => 'Call was declined.',
+          _ => 'Call has ended.',
+        };
+        forceEnd(reason); // AudioCallProvider already has this
+      }
+    } catch (e) {
+      debugPrint('[AudioCallProvider] status poll error: $e');
+    }
+  });
+}
   Future<void> toggleHold() async {
     _onHold = !_onHold;
     await _engine?.muteLocalAudioStream(_onHold);
@@ -270,7 +295,7 @@ class AudioCallProvider extends ChangeNotifier {
         status: 'end_astro',
       );
     } catch (e) {
-      debugPrint('[AudioCallProvider] Failed to update end_astro status: $e');
+      print('[AudioCallProvider] Failed to update end_astro status: $e');
     }
   }
 
@@ -291,6 +316,8 @@ class AudioCallProvider extends ChangeNotifier {
   _engine = null;
   _joined = false;
   _muted = false;
+  _statusPollTimer?.cancel();
+_statusPollTimer = null;
   _speakerOn = true;
   _onHold = false;
   secondsLeft = 0;
@@ -319,6 +346,8 @@ class AudioCallProvider extends ChangeNotifier {
     _sessionTimer?.cancel();
     _callSessionSub?.cancel();
     _engine?.release();
+    _statusPollTimer?.cancel();
+_statusPollTimer = null;
     _engine = null;
     super.dispose();
   }
@@ -330,6 +359,8 @@ void forceEnd(String reason) {
   if (_sessionEnded) return;
   _endReason = reason;
   _sessionEnded = true;
+  _statusPollTimer?.cancel();
+_statusPollTimer = null;
   _safeNotify();
 }
 }

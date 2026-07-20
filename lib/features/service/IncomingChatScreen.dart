@@ -1,3 +1,4 @@
+import 'package:astrologer_app/core/widgets/RingingWave.dart';
 import 'package:flutter/material.dart';
 
 class IncomingChatRequestScreen extends StatefulWidget {
@@ -18,11 +19,9 @@ class IncomingChatRequestScreen extends StatefulWidget {
 
 class _IncomingChatRequestScreenState extends State<IncomingChatRequestScreen>
     with SingleTickerProviderStateMixin {
+  // ── Functionality unchanged from the original screen ──
   bool _isHandled = false;
   late final AnimationController _pulseCtrl;
-
-  static const _maroon = Color(0xFF7B1A3A);
-  static const _gold = Color(0xFFEBC351);
 
   @override
   void initState() {
@@ -53,47 +52,62 @@ class _IncomingChatRequestScreenState extends State<IncomingChatRequestScreen>
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
+        body: Container(
+          width: double.infinity,
+          height: double.infinity,
+          // ── Same dark gradient background as IncomingAudioCallScreen ──
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Color(0xFF0F0C29),
+                Color(0xFF302B63),
+                Color(0xFF24243E),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: SafeArea(
             child: Column(
               children: [
-                const SizedBox(height: 24),
-                const Text("Incoming Chat Request", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.black87)),
+                const SizedBox(height: 20),
+                Text(
+                  "Incoming Chat Request",
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.85),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+
                 const Spacer(),
 
-                // Pulsing avatar ring
+                // ── Avatar + ringing wave, same pattern as audio screen ──
                 SizedBox(
-                  width: 160,
-                  height: 160,
+                  width: 220,
+                  height: 220,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      ...List.generate(2, (i) {
-                        return AnimatedBuilder(
-                          animation: _pulseCtrl,
-                          builder: (_, __) {
-                            final t = (_pulseCtrl.value + (i * 0.5)) % 1.0;
-                            return Opacity(
-                              opacity: (1 - t) * 0.5,
-                              child: Container(
-                                width: 120 + t * 60,
-                                height: 120 + t * 60,
-                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _maroon, width: 2)),
-                              ),
-                            );
-                          },
-                        );
-                      }),
+                      AnimatedBuilder(
+                        animation: _pulseCtrl,
+                        builder: (_, __) => RingingWave(animation: _pulseCtrl),
+                      ),
                       CircleAvatar(
-                        radius: 55,
-                        backgroundColor: Colors.grey.shade200,
+                        radius: 60,
+                        backgroundColor: Colors.white10,
                         child: ClipOval(
                           child: Image.network(
                             widget.userAvatar,
-                            width: 110, height: 110, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Icon(Icons.person, size: 50, color: Colors.grey.shade400),
+                            width: 116,
+                            height: 116,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Icon(
+                              Icons.person,
+                              size: 54,
+                              color: Colors.white.withOpacity(0.6),
+                            ),
                           ),
                         ),
                       ),
@@ -102,63 +116,104 @@ class _IncomingChatRequestScreenState extends State<IncomingChatRequestScreen>
                 ),
 
                 const SizedBox(height: 24),
-                Text(widget.userName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.black87)),
+
+                Text(
+                  widget.userName,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+
                 const SizedBox(height: 6),
-                const Text("wants to start a chat with you", style: TextStyle(color: Colors.grey, fontSize: 13)),
+
+                Text(
+                  "wants to start a chat with you",
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.7),
+                    letterSpacing: 1.0,
+                    fontSize: 13,
+                  ),
+                ),
 
                 const SizedBox(height: 20),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: _gold.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: _gold.withOpacity(0.5)),
-                  ),
-                  child: Text(
-                    widget.messagePreview,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13.5, color: Colors.black87, height: 1.4),
+
+                // ── Message preview card, restyled for the dark theme ──
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white.withOpacity(0.15)),
+                    ),
+                    child: Text(
+                      widget.messagePreview,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: Colors.white.withOpacity(0.9),
+                        height: 1.4,
+                      ),
+                    ),
                   ),
                 ),
 
                 const Spacer(),
 
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _isHandled ? null : _handleDecline,
-                        icon: const Icon(Icons.close, color: Colors.red),
-                        label: const Text("Decline", style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          side: const BorderSide(color: Colors.red),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                        ),
+                // ── Accept / Decline buttons, same visual language as the
+                // circular glow buttons used on the audio/video screens ──
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 40),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      _actionButton(
+                        color: Colors.redAccent,
+                        icon: Icons.close,
+                        onTap: _isHandled ? null : _handleDecline,
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: _isHandled ? null : _handleAccept,
-                        icon: const Icon(Icons.chat_bubble, color: Colors.white, size: 18),
-                        label: const Text("Accept", style: TextStyle(fontWeight: FontWeight.w700)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _maroon,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                        ),
+                      _actionButton(
+                        color: Colors.greenAccent,
+                        icon: Icons.chat_bubble,
+                        onTap: _isHandled ? null : _handleAccept,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 24),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _actionButton({
+    required Color color,
+    required IconData icon,
+    required VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 75,
+        height: 75,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color,
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(0.6),
+              blurRadius: 20,
+              spreadRadius: 3,
+            ),
+          ],
+        ),
+        child: Icon(icon, color: Colors.white, size: 32),
       ),
     );
   }

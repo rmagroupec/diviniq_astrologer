@@ -69,12 +69,16 @@ class NotificationService {
     final data = message.data;
     print('🔥 FCM FOREGROUND: $data');
 
-    if (data['notification_type'] == 'end_user' ||
-    data['notification_type'] == 'reject_user') {
-  final type = data['type']; // chat | audio | video
-  final reason = data['notification_type'] == 'reject_user'
-      ? 'Call was declined by the user.'
-      : 'The user ended the call.';
+  if (data['notification_type'] == 'end_user' ||
+    data['notification_type'] == 'reject_user' ||
+    data['notification_type'] == 'disconnect_user') {
+  final type = data['type'];
+  print(type);
+  final reason = switch (data['notification_type']) {
+    'reject_user' => 'Call was declined by the user.',
+    'disconnect_user' => (data['body'] as String?) ?? 'The user ended the call.',
+    _ => 'The user ended the call.',
+  };
 
   final ctx = NavigationService.navigatorKey.currentContext;
 
@@ -88,15 +92,13 @@ class NotificationService {
 
   if (ctx != null && type == 'audio') {
     final audioProvider = Provider.of<AudioCallProvider>(ctx, listen: false);
-    audioProvider.forceEnd(reason); // see AudioCallProvider addition below
+    audioProvider.forceEnd(reason);
     return;
   }
 
-  // Unchanged — chat path.
   NavigationManager().handleChatEndFromNotification(data["body"]);
   return;
 }
-
     if (data['notification_type'] == 'gift_recieved') {
       GiftOverlayController.instance.showGift(
         senderName: '',

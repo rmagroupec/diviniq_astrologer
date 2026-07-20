@@ -35,36 +35,43 @@ class _SplashScreenState extends State<SplashScreen> {
       _isLoading = false;
     });
   }
+void _checkLoginStatus() async {
+  await Future.delayed(const Duration(seconds: 2));
 
-  void _checkLoginStatus() async {
-    // Wait for 2 seconds to show the logo (optional)
-    await Future.delayed(Duration(seconds: 2));
+  final hasPermissions = await PermissionService.areAllPermissionsGranted();
 
-    bool loggedIn = await LocalStorageService().isLoggedIn();
-
-    if (loggedIn) {
-      // User is logged in -> Go to Home
-     final hasPermissions = await PermissionService.areAllPermissionsGranted();
-
-  if (hasPermissions) {
+  if (!hasPermissions) {
+    // First install (or permissions later revoked) — this must be the
+    // very first thing the user sees, before Login/MainNav. PermissionScreen
+    // itself decides where to go next once granted.
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) =>  MainNavScreen()),(route) => false,
+      MaterialPageRoute(builder: (_) => const PermissionScreen()),
+      (route) => false,
+    );
+    return;
+  }
+
+  await _routePastPermissions();
+}
+
+Future<void> _routePastPermissions() async {
+  final loggedIn = await LocalStorageService().isLoggedIn();
+
+  if (loggedIn) {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => MainNavScreen()),
+      (route) => false,
     );
   } else {
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => const PermissionScreen()), (route) => false,
+      MaterialPageRoute(builder: (context) => LoginScreen()),
+      (route) => false,
     );
-    } }else {
-      // No token found -> Go to Login
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => LoginScreen()),
-        (route) => false,
-      );
-    }
   }
+}
 
   @override
   Widget build(BuildContext context) {

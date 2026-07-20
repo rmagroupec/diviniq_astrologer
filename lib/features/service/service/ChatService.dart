@@ -106,6 +106,19 @@ class ChatService {
     }
     return null;
   }
+  // lib/features/service/service/ChatService.dart
+Future<CallSessionSnapshot> getCallSessionOnce(String channelId) async {
+  final snap = await _root.child('CallSession/$channelId').get();
+  final data = snap.value;
+  final map = data == null ? <String, dynamic>{} : Map<String, dynamic>.from(data as Map);
+  return CallSessionSnapshot(
+    status: (map['status'] ?? '').toString(),
+    maxMinutes: map['max_minutes'] == null ? null : double.tryParse('${map['max_minutes']}'),
+    lastTickAt: map['last_tick_at'] == null ? null : int.tryParse('${map['last_tick_at']}'),
+    startedAt: map['started_at'] == null ? null : int.tryParse('${map['started_at']}'),
+    secondsRemaining: map['seconds_remaining'] == null ? null : int.tryParse('${map['seconds_remaining']}'),
+  );
+}
 
   Stream<List<ChatMessage>> getMessages({
     required String groupId,

@@ -240,8 +240,32 @@ class VideoCallProvider extends ChangeNotifier {
       (_) => deductApi(channelId),
     );
     _listenCallSession(channelId);
+_startStatusPolling(channelId);
   }
+Timer? _statusPollTimer;
 
+void _startStatusPolling(String channelId) {
+  _statusPollTimer?.cancel();
+  _statusPollTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+    if (_isEnded) return;
+    try {
+      final snap = await _chatService.getCallSessionOnce(channelId);
+      if (_endStatuses.contains(snap.status) && !_isEnded) {
+        final reason = switch (snap.status) {
+          'end_user' => 'The user ended the call.',
+          'reject_user' => 'Call was declined by the user.',
+          'wallet_empty' => "User's wallet balance is exhausted.",
+          'rejected' => 'Call was declined.',
+          _ => 'Call has ended.',
+        };
+        // status came from the backend/other party — don't write it back
+        await endLocalCall(notifyBackend: false, reason: reason);
+      }
+    } catch (e) {
+      debugPrint('[VideoCallProvider] status poll error: $e');
+    }
+  });
+}
   void _listenCallSession(String channelId) {
     _callSessionSub?.cancel();
     _callSessionSub = _chatService.callSessionStream(channelId).listen(
@@ -394,6 +418,8 @@ class VideoCallProvider extends ChangeNotifier {
 
     _engine = null;
     _remoteUid = null;
+    _statusPollTimer?.cancel();
+_statusPollTimer = null;
     _isJoined = false;
     _muted = false;
     _speakerOn = true;
@@ -450,8 +476,19 @@ class VideoCallProvider extends ChangeNotifier {
     _deductTimer?.cancel();
     _sessionTimer?.cancel();
     _callSessionSub?.cancel();
+    _statusPollTimer?.cancel();
+_statusPollTimer = null;
     try { _engine?.release(); } catch (_) {}
     _engine = null;
     super.dispose();
+    
   }
+  void forceEnd(String reason) {
+  // if (_sessionEnded) return;
+  // _endReason = reason;
+  // _sessionEnded = true;
+  _statusPollTimer?.cancel();
+_statusPollTimer = null;
+  _safeNotify();
+}
 }

@@ -28,7 +28,7 @@ import androidx.core.app.NotificationCompat
 class CallForegroundService : Service() {
 
     companion object {
-        const val CHANNEL_ID = "incoming_call_v2" // must match localNotificationService.dart
+        const val CHANNEL_ID = "incoming_call_v3" // must match localNotificationService.dart
         const val NOTIF_ID_EXTRA = "notif_id"
         const val TITLE_EXTRA = "title"
         const val BODY_EXTRA = "body"

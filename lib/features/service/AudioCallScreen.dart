@@ -1,7 +1,8 @@
 import 'package:astrologer_app/features/service/provider/audio_call_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
+import 'package:astrologer_app/MainNavScreen.dart';
+import 'package:astrologer_app/features/service/ActiveCallController.dart'; 
 class AudioCallScreen extends StatefulWidget {
   final String channelId;
   final String token;
@@ -78,16 +79,25 @@ class _AudioCallScreenState extends State<AudioCallScreen> {
 
     return PopScope(
       canPop: true, // allow the screen itself to close
-      onPopInvokedWithResult: (didPop, result) {
-        // Back button / system back gesture = MINIMIZE, never hang up.
-        // The call lives in AudioCallProvider at the app level (see
-        // main.dart MultiProvider) — popping this screen only removes the
-        // UI, it does NOT touch the Agora engine or call provider.end().
-        if (didPop) {
-          debugPrint('[AudioCallScreen] back pressed — minimizing, call stays active');
-        }
-      },
-      child: Scaffold(
+     onPopInvokedWithResult: (didPop, result) {
+    final provider = _providerRef;
+
+    // Call already ended (backend/RTDB/FCM already tore it down) —
+    // there's nothing left to "minimize". Stop the floating card too,
+    // so the astrologer side doesn't show a dead active call.
+    if (provider != null && provider.sessionEnded) {
+      ActiveCallController.instance.stop();
+      debugPrint('[AudioCallScreen] back pressed after call already ended — not minimizing');
+      return;
+    }
+
+    // The call lives in AudioCallProvider at the app level (see
+    // main.dart MultiProvider) — popping this screen only removes the
+    // UI, it does NOT touch the Agora engine or call provider.end().
+    if (didPop) {
+      debugPrint('[AudioCallScreen] back pressed — minimizing, call stays active');
+    }
+  },   child: Scaffold(
         body: Container(
         width: double.infinity,
         height: double.infinity,
@@ -192,7 +202,13 @@ class _AudioCallScreenState extends State<AudioCallScreen> {
                     GestureDetector(
                       onTap: () async {
                         await provider.end();
-                        if (mounted) Navigator.pop(context);
+                        if (mounted) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => MainNavScreen()),
+        (route) => false,
+      );
+    }
                       },
                       child: Column(
                         mainAxisSize: MainAxisSize.min,

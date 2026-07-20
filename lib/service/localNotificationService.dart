@@ -28,7 +28,7 @@ class LocalNotificationService {
   static const String acceptAction = 'ACCEPT_CALL';
   static const String rejectAction = 'REJECT_CALL';
 
-  static const String _callChannelId = 'incoming_call_v2';
+  // static const String _callChannelId = 'incoming_call_v2';
 
   /// Deterministic id so ringing/active/timer/cancel all target the same
   /// notification instead of stacking new ones. channelId is already
@@ -63,6 +63,20 @@ class LocalNotificationService {
             AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(channel);
   }
+
+  static const String _callChannelId = 'incoming_call_v3'; // bumped — forces Android to recreate the channel with the new sound
+
+final channel = AndroidNotificationChannel( 
+  _callChannelId,
+  'Incoming Calls',
+  description: 'Audio/Video call ringing',
+  importance: Importance.max,
+  playSound: true,
+  sound: RawResourceAndroidNotificationSound('call_ringtone'), // <-- real ringtone, not default ding
+  audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
+  enableVibration: true,
+  vibrationPattern: null,
+);
 
   /// Generic (non-call) notification — unchanged.
   static Future<void> show({

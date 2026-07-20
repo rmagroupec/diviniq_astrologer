@@ -185,7 +185,11 @@ class _VideoCallScreenState extends State<VideoCallScreen>
                   borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () async {
-              Navigator.pop(context); // close confirm dialog
+              Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => MainNavScreen()),
+        (route) => false,
+      );
 
               // FIX: this used to just call _showEndFlow() directly and
               // never actually leave the Agora channel or notify the
@@ -212,11 +216,23 @@ class _VideoCallScreenState extends State<VideoCallScreen>
 
     return WillPopScope(
      onWillPop: () async {
-        
-        Navigator.push(context,
-                      MaterialPageRoute(
-                          builder: (_) =>  MainNavScreen()));
-         return false; },
+  final provider = context.read<VideoCallProvider>();
+
+  if (provider.isEnded) {
+    // Already ended — just leave, nothing to minimize.
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => MainNavScreen()),
+      (route) => false,
+    );
+    return false;
+  }
+
+  Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => MainNavScreen()),
+  );
+  return false;
+},
       child: Scaffold(
         backgroundColor: Colors.black,
         body: Stack(
