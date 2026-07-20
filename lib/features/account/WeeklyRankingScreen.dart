@@ -36,7 +36,7 @@ class WeeklyRankingScreen extends StatelessWidget {
                 unselectedLabelColor: Colors.black,
                 labelStyle: const TextStyle(fontWeight: FontWeight.bold),
                 tabs: const [
-                  Tab(text: "Astrogurujii"),
+                  Tab(text: "DivinIQ"),
                   Tab(text: "Astromall"),
                 ],
               ),

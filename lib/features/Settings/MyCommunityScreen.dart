@@ -83,7 +83,7 @@ class CommunityUser {
 // ─── API Service ─────────────────────────────────────────────────────────────
 
 class CommunityApiService {
-  static const String _base = 'https://admin.astrogurujii.com/astrologer_api';
+  static const String _base = 'https://admin.diviniq.com/astrologer_api';
   static ApiClient _client = ApiClient();
 
   // ── Followers ──────────────────────────────────────────────────────────────

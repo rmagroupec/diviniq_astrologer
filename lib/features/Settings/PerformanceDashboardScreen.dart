@@ -714,7 +714,7 @@ class _LoyalConversionCard extends StatelessWidget {
       ),
       SizedBox(height: FigmaSize.h(8)),
       Text(
-        'Loyal user conversion means if Astrogurujii provides you with '
+        'Loyal user conversion means if DivinIQ provides you with '
         '${l?.totalUsers ?? 500} new customers then how many of them became your loyal customers',
         style: TextStyle(color: c.subText, fontSize: 11, height: 1.5),
       ),

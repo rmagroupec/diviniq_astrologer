@@ -3,7 +3,8 @@ import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:astrologer_app/features/service/service/ChatService.dart'; // reused: callSessionStream/CallSessionSnapshot are generic, not chat-specific
 import 'package:flutter/material.dart';
 import 'package:astrologer_app/features/service/ActiveCallController.dart'; // adjust path to wherever you save it
-
+import 'package:astrologer_app/service/localNotificationService.dart';
+import 'package:astrologer_app/service/ChatCallStatusService.dart';
 class AudioCallProvider extends ChangeNotifier {
   // ================= AGORA =================
   RtcEngine? _engine;
@@ -21,6 +22,7 @@ class AudioCallProvider extends ChangeNotifier {
   String? _token;
   final ChatService _chatService = ChatService();
   StreamSubscription? _callSessionSub;
+  final CallStatusService _callStatusService = CallStatusService();
 
   // ================= FIREBASE-SYNCED TIMER =================
   // Same dual-mode pattern as ChatProvider: countUp (elapsed, before real
@@ -32,7 +34,7 @@ class AudioCallProvider extends ChangeNotifier {
   double _maxMinutesKnown = 0; // set once a remaining-mode correction lands
   Timer? _sessionTimer;
 
-  static const _endStatuses = {'end_astro', 'end_user', 'wallet_empty', 'rejected'};
+  static const _endStatuses = {'end_astro', 'end_user', 'wallet_empty', 'rejected', 'reject_user'};
 
   bool _sessionEnded = false;
   String _endReason = "Call has ended.";
@@ -173,6 +175,9 @@ class AudioCallProvider extends ChangeNotifier {
             'rejected' => 'Call was declined.',
             _ => 'Call has ended.',
           };
+          if (_channelId != null) {
+    LocalNotificationService.cancelCall(_channelId!); // <-- add this
+  }
           _sessionEnded = true;
           _safeNotify();
           return;
@@ -183,6 +188,17 @@ class AudioCallProvider extends ChangeNotifier {
           final accurate = (snap.secondsRemaining! - elapsed).clamp(0, 1 << 30);
           if (snap.maxMinutes != null) _maxMinutesKnown = snap.maxMinutes!;
           _applyCorrection(accurate, countUp: false);
+          final elapsedSecondsSinceStart = _maxMinutesKnown > 0
+            ? ((_maxMinutesKnown * 60).floor() - accurate)
+            : elapsed;
+        final whenMillis = DateTime.now().millisecondsSinceEpoch - (elapsedSecondsSinceStart * 1000);
+
+       LocalNotificationService.startTimer(
+          channelId: channelId,
+          title: 'Audio call in progress',
+          body: '', // chronometer renders the ticking time itself
+          whenMillis: whenMillis,
+        );
         } else if (snap.maxMinutes != null) {
           var serverSeconds = (snap.maxMinutes! * 60).floor();
           if (snap.lastTickAt != null) {
@@ -241,31 +257,51 @@ class AudioCallProvider extends ChangeNotifier {
   }
 
   // ================= END CALL =================
-  Future<void> end() async {
-    _sessionTimer?.cancel();
-    _sessionTimer = null;
-    _callSessionSub?.cancel();
-    _callSessionSub = null;
+ Future<void> end() async {
+  _sessionTimer?.cancel();
+  _sessionTimer = null;
 
+  // NEW — notify backend/Firebase this side ended the call, before
+  // _channelId gets cleared below. This is what was missing.
+  if (_channelId != null) {
     try {
-      await _engine?.leaveChannel();
-      await _engine?.release();
-    } catch (_) {}
-
-    _engine = null;
-    _joined = false;
-    _muted = false;
-    _speakerOn = true;
-    _onHold = false;
-    secondsLeft = 0;
-    _isElapsedMode = true;
-    _maxMinutesKnown = 0;
-    _channelId = null;
-    _token = null;
-
-    ActiveCallController.instance.stop();
-    _safeNotify();
+      await _callStatusService.updateCallStatus(
+        channelId: _channelId!,
+        status: 'end_astro',
+      );
+    } catch (e) {
+      debugPrint('[AudioCallProvider] Failed to update end_astro status: $e');
+    }
   }
+
+  _callSessionSub?.cancel();
+  _callSessionSub = null;
+
+  // NEW — clear this device's own notification here too, same reasoning
+  // as VideoCallProvider.
+  if (_channelId != null) {
+    LocalNotificationService.cancelCall(_channelId!);
+  }
+
+  try {
+    await _engine?.leaveChannel();
+    await _engine?.release();
+  } catch (_) {}
+
+  _engine = null;
+  _joined = false;
+  _muted = false;
+  _speakerOn = true;
+  _onHold = false;
+  secondsLeft = 0;
+  _isElapsedMode = true;
+  _maxMinutesKnown = 0;
+  _channelId = null;
+  _token = null;
+
+  ActiveCallController.instance.stop();
+  _safeNotify();
+}
 
   void setViewingCallFlag(bool v) {
     ActiveCallController.instance.setViewingCall(v);
@@ -286,4 +322,14 @@ class AudioCallProvider extends ChangeNotifier {
     _engine = null;
     super.dispose();
   }
+  /// Lets an external trigger (e.g. an FCM push, not just the Firebase
+/// RTDB listener) end the call the same way _listenCallSession's
+/// terminal-status branch does. Safe to call even if the RTDB listener
+/// also fires for the same event — sessionEnded is idempotent.
+void forceEnd(String reason) {
+  if (_sessionEnded) return;
+  _endReason = reason;
+  _sessionEnded = true;
+  _safeNotify();
+}
 }
