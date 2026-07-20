@@ -87,24 +87,26 @@ class VideoCallProvider extends ChangeNotifier {
 
   // ================= INIT AGORA =================
   Future<void> initAgora({
-    required String channelId,
-    required String token,
-    String name = '',
-    String image = '',
-    OnCallEnded? onEnded,
-  }) async {
-    if (_engine != null) {
-      if (onEnded != null) _onCallEnded = onEnded;
-      debugPrint('📹 initAgora skipped — engine already active');
-      return;
-    }
-
-    _channelId = channelId;
-    callerName = name;
-    callerImage = image;
+  required String channelId,
+  required String token,
+  required String name,
+  required String image,
+  required OnCallEnded onEnded,
+}) async {
+  // Already engaged in this exact call — don't rejoin, just rewire the
+  // callback (covers the case where the screen instance changed but this
+  // provider is the same live instance) and re-notify so the UI updates.
+  if (_engine != null && _isJoined && _channelId == channelId) {
     _onCallEnded = onEnded;
-    _isEnded = false;
+    _safeNotify();
+    return;
+  }
 
+  _channelId = channelId;
+  callerName = name;
+  callerImage = image;
+  _onCallEnded = onEnded;
+  _isEnded = false;
     await [Permission.camera, Permission.microphone].request();
 
     _engine = createAgoraRtcEngine();

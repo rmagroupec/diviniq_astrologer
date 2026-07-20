@@ -59,11 +59,7 @@ _initRecorder();
         senderName: widget.userName,
         userAvatar: widget.userAvatar,
       );
-      provider.addListener(() {
-        if (provider.chatEnded) {
-          _onChatEnded(provider.endReason);
-        }
-      });
+      provider.addListener(_onProviderChange);
 
       provider.listenTyping(widget.userId);
       provider.markMessagesSeen();
@@ -89,16 +85,23 @@ _initRecorder();
     }
   }
 
-  @override
-  void dispose() {
-    if (_recorderReady) {
-      _recorder.closeRecorder();
-    }
-    _chatProviderRef?.setViewingChatFlag(false);
-    _chatProviderRef?.disposeChat();
-    _messageController.dispose();
-    super.dispose();
-  }
+  void _onProviderChange() {
+  final provider = _chatProviderRef;
+  if (provider == null || !mounted) return;
+  if (provider.chatEnded) _onChatEnded(provider.endReason);
+}
+
+@override
+void dispose() {
+  if (_recorderReady) {
+    _recorder.closeRecorder();
+  } 
+  _chatProviderRef?.removeListener(_onProviderChange); // NEW
+  _chatProviderRef?.setViewingChatFlag(false);
+  _chatProviderRef?.disposeChat();
+  _messageController.dispose();
+  super.dispose();
+}
 
   void _onChatEnded(String reason) {
     if (_endSheetShown) return;

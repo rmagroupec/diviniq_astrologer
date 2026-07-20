@@ -210,6 +210,8 @@ Future<void> main() async {
     if (e.code != 'duplicate-app') rethrow;
     // Native side already initialized [DEFAULT] — safe to ignore.
   }
+  final localNotifPlugin = FlutterLocalNotificationsPlugin();
+  final launchDetails = await localNotifPlugin.getNotificationAppLaunchDetails();
 
   await LocalNotificationService.initialize(onNotificationAction);
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
@@ -227,4 +229,10 @@ Future<void> main() async {
       child: const MyApp(),
     ),
   );
+  if (launchDetails?.didNotificationLaunchApp == true &&
+      launchDetails!.notificationResponse != null) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      onNotificationAction(launchDetails.notificationResponse!);
+    });
+  }
 }

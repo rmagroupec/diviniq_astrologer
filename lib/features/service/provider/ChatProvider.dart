@@ -39,18 +39,24 @@ final _storage = const FlutterSecureStorage();
   }
 
   Future<void> initializeChat(
-    String groupId,
-    String senderId,
-    String receiverId, {
-    String senderName = "",
-    String userAvatar = "",
-  }) async {
-    _groupId = groupId;
-    _senderId = senderId;
-    _receiverId = receiverId;
-    _senderName = senderName;
+  String groupId,
+  String senderId,
+  String receiverId, {
+  String senderName = "",
+  String userAvatar = "",
+}) async {
+  _groupId = groupId;
+  _senderId = senderId;
+  _receiverId = receiverId;
+  _senderName = senderName;
 
-    _authToken = await _resolveAuthToken();
+  // NEW — clear any leftover state from a previous chat session so a new
+  // chat never inherits a stale "ended" flag or old messages.
+  _chatEnded = false;
+  _endReason = "Chat has been ended by User";
+  messages = [];
+
+  _authToken = await _resolveAuthToken();
     if (_authToken == null || _authToken!.isEmpty) {
       debugPrint('[ChatProvider] ⚠️ auth token is EMPTY — uploads will fail with 401. Fix _resolveAuthToken().');
     }
@@ -343,13 +349,13 @@ final _storage = const FlutterSecureStorage();
     _timer?.cancel();
     super.dispose();
   }
-
-  void disposeChat() {
-    _typingSub?.cancel();
-    _otherTypingTimeout?.cancel();
-    _messageSub?.cancel();
-    _notesSub?.cancel();
-    _callSessionSub?.cancel();
-    _timer?.cancel();
-  }
+void disposeChat() {
+  _typingSub?.cancel();
+  _otherTypingTimeout?.cancel();
+  _messageSub?.cancel();
+  _notesSub?.cancel();
+  _callSessionSub?.cancel();
+  _timer?.cancel();
+  _chatEnded = false; // NEW
+}
 }

@@ -162,26 +162,18 @@ Future<void> showIncomingAudioCall({
 void openVideoCallScreen({required String channelId, required String token}) {
   navigatorKey.currentState?.push(
     MaterialPageRoute(
-      builder: (_) => ChangeNotifierProvider(
-        create: (_) => VideoCallProvider(),
-        child: VideoCallScreen(channelId: channelId, token: token,),
-      ),
+      builder: (_) => VideoCallScreen(channelId: channelId, token: token),
     ),
   );
 }
+
 void openAudioCallScreen({
   required String channelId,
   required String token,
 }) {
   navigatorKey.currentState?.push(
     MaterialPageRoute(
-      builder: (_) => ChangeNotifierProvider<AudioCallProvider>(
-        create: (_) => AudioCallProvider(),
-        child: AudioCallScreen(
-          channelId: channelId,
-          token: token,
-        ),
-      ),
+      builder: (_) => AudioCallScreen(channelId: channelId, token: token),
     ),
   );
 }
