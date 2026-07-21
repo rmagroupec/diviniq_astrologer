@@ -6,6 +6,7 @@ import 'package:astrologer_app/features/account/LoginScreen.dart';
 import 'package:astrologer_app/service/PermissionService.dart';
 import 'package:astrologer_app/service/localStorageService.dart';
 import 'package:flutter/material.dart';
+import 'package:astrologer_app/service/appUpdateService.dart'; 
 
 import '../../service/notificationService.dart';
 
@@ -16,15 +17,29 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver {
    String? _token;
   bool _isLoading = false;
+  
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this); // <-- add
     _checkLoginStatus();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this); // <-- add
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) { // <-- add
+    if (state == AppLifecycleState.resumed) {
+      AppUpdateService.resumeUpdateIfInProgress();
+    }
+  }
  Future<void> _loadToken() async {
     setState(() => _isLoading = true);
     final token = NotificationService().fcmToken ?? 

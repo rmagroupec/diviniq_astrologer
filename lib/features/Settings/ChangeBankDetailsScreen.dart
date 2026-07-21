@@ -27,7 +27,7 @@ class _ChangeBankDetailsScreenState extends State<ChangeBankDetailsScreen> {
   final _storage = const FlutterSecureStorage();
   final _picker  = ImagePicker();
 
-  static const String _baseUrl = 'https://admin.diviniq.com/';
+  static const String _baseUrl = 'https://admin.diviniq.in/';
 
   @override
   void dispose() {

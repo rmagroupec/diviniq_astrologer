@@ -169,6 +169,7 @@ class NotificationService {
         channelId: channelId,
         status: 'accept_astro',
       );
+      await LocalNotificationService.cancelCall(channelId);
       NavigationManager().openChatScreen(
         channelId: channelId,
         astroId: data['astro_id'] ?? '',

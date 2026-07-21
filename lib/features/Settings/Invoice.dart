@@ -62,7 +62,7 @@ class InvoiceItem {
 // ── Service ───────────────────────────────────────────────────────────────────
 
 class InvoiceService {
-  static const String _baseUrl = 'https://admin.diviniq.com/';
+  static const String _baseUrl = 'https://admin.diviniq.in/';
   final _storage = const FlutterSecureStorage();
 
   Future<String?> _token() => _storage.read(key: 'auth_token');

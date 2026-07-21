@@ -5,30 +5,21 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.media.AudioAttributes
-import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.IBinder
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.util.Log
 import androidx.core.app.NotificationCompat
 
-/// Foreground service that owns BOTH the call notification AND the
-/// ringing sound/vibration. Both must live here (not in a Flutter widget)
-/// because this is the only piece guaranteed to be running across
-/// foreground/background/killed app states.
-///
-/// Lifecycle:
-///   ACTION_START (default/no action) -> show notification, START ringtone
-///     loop + repeating vibration (this is the "ringing, unanswered" state)
-///   ACTION_UPDATE / ACTION_START_TIMER -> call was answered: STOP ringtone
-///     + vibration, keep the (now silent) ongoing notification
-///   ACTION_STOP -> call declined/ended: stop everything, remove notification
+private const val TAG = "CallFGService"
+
 class CallForegroundService : Service() {
 
     companion object {
-        const val CHANNEL_ID = "incoming_call_v3" // must match localNotificationService.dart
+        const val CHANNEL_ID = "incoming_call_v3"
         const val NOTIF_ID_EXTRA = "notif_id"
         const val TITLE_EXTRA = "title"
         const val BODY_EXTRA = "body"
@@ -42,7 +33,10 @@ class CallForegroundService : Service() {
     private var vibrator: Vibrator? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Log.d(TAG, "onStartCommand action=${intent?.action}")
+
         if (intent?.action == ACTION_STOP) {
+            Log.d(TAG, "ACTION_STOP received")
             stopRingingAndVibration()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -64,25 +58,18 @@ class CallForegroundService : Service() {
 
         when (intent?.action) {
             ACTION_START_TIMER -> {
-                // Answered: stop ringing/vibrating, switch to a live,
-                // OS-ticked timer. Set the chronometer base ONCE (or only
-                // when a real Firebase correction lands) — never per
-                // second — Android animates the text on its own from here.
+                Log.d(TAG, "ACTION_START_TIMER — stopping ring")
                 stopRingingAndVibration()
                 val whenMillis = intent.getLongExtra(WHEN_MILLIS_EXTRA, System.currentTimeMillis())
-                builder.setWhen(whenMillis)
-                    .setShowWhen(true)
-                    .setUsesChronometer(true)
-                    .setContentText(body)
+                builder.setWhen(whenMillis).setShowWhen(true).setUsesChronometer(true).setContentText(body)
             }
             ACTION_UPDATE -> {
-                // Answered (no timer data yet): stop ringing/vibrating,
-                // keep a plain silent "in progress" notification.
+                Log.d(TAG, "ACTION_UPDATE — stopping ring")
                 stopRingingAndVibration()
                 builder.setContentText(body)
             }
             else -> {
-                // Default = ringing, unanswered. Start the loop.
+                Log.d(TAG, "default branch — starting ring")
                 builder.setContentText(body)
                 startRingingAndVibration()
             }
@@ -90,24 +77,37 @@ class CallForegroundService : Service() {
 
         val notification = builder.build()
 
-        // Re-calling startForeground() with the same id on every branch is
-        // what keeps this notification bound to the service (non-removable)
-        // through every state transition — never let flutter_local_notifications'
-        // own show()/notify() touch this same id after this point.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // microphone + camera reflects what's ACTUALLY happening during
-            // the call (Agora recording audio/video) and only needs the
-            // FOREGROUND_SERVICE_MICROPHONE / FOREGROUND_SERVICE_CAMERA
-            // manifest permissions — no MANAGE_OWN_CALLS / dialer role
-            // requirement like the "phoneCall" type has (that one is for
-            // apps implementing Android's real ConnectionService telecom
-            // integration, which this app does not do).
-            startForeground(
-                notifId,
-                notification,
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
-            )
+            val hasMic = androidx.core.content.ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.RECORD_AUDIO
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            Log.d(TAG, "hasMic=$hasMic")
+
+            var promoted = false
+            try {
+                if (hasMic) {
+                    Log.d(TAG, "startForeground: MICROPHONE|CAMERA")
+                    startForeground(
+                        notifId, notification,
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                    )
+                } else {
+                    Log.d(TAG, "startForeground: DATA_SYNC")
+                    startForeground(
+                        notifId, notification,
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                    )
+                }
+                promoted = true
+                Log.d(TAG, "startForeground SUCCESS")
+            } catch (e: Exception) {
+                Log.e(TAG, "startForeground FAILED: ${e.javaClass.simpleName}: ${e.message}", e)
+            }
+
+            if (!promoted) {
+                Log.w(TAG, "not promoted to foreground — ringtone/vibration left running unpromoted")
+            }
         } else {
             startForeground(notifId, notification)
         }
@@ -116,13 +116,20 @@ class CallForegroundService : Service() {
     }
 
     private fun startRingingAndVibration() {
-        // Idempotent — calling "start" twice for the same call (e.g. FCM
-        // redelivers) must not stack a second overlapping ringtone.
-        if (ringtonePlayer?.isPlaying == true) return
+        if (ringtonePlayer?.isPlaying == true) {
+            Log.d(TAG, "ringtone already playing — skip")
+            return
+        }
 
         try {
             val ringUri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_RINGTONE)
                 ?: RingtoneManager.getValidRingtoneUri(this)
+            Log.d(TAG, "ringUri=$ringUri")
+
+            if (ringUri == null) {
+                Log.e(TAG, "ringUri is NULL — no ringtone URI available on this device")
+                return
+            }
 
             ringtonePlayer?.release()
             ringtonePlayer = MediaPlayer().apply {
@@ -138,15 +145,15 @@ class CallForegroundService : Service() {
                 prepare()
                 start()
             }
+            Log.d(TAG, "MediaPlayer started OK")
         } catch (e: Exception) {
-            // Missing/invalid ringtone URI on some OEMs — fail silently,
-            // the notification (with its own channel sound) still fires.
+            Log.e(TAG, "startRingingAndVibration FAILED: ${e.javaClass.simpleName}: ${e.message}", e)
         }
 
         vibrator = getSystemService(Vibrator::class.java)
-        val pattern = longArrayOf(0, 800, 800) // wait, buzz, pause — repeats
+        val pattern = longArrayOf(0, 800, 800)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0)) // repeatIndex 0 = loop
+            vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0))
         } else {
             @Suppress("DEPRECATION")
             vibrator?.vibrate(pattern, 0)
@@ -154,16 +161,16 @@ class CallForegroundService : Service() {
     }
 
     private fun stopRingingAndVibration() {
+        Log.d(TAG, "stopRingingAndVibration")
         try {
             ringtonePlayer?.let {
                 if (it.isPlaying) it.stop()
                 it.release()
             }
         } catch (e: Exception) {
-            // Already stopped/released — safe to ignore.
+            Log.e(TAG, "stop/release failed: ${e.message}")
         }
         ringtonePlayer = null
-
         vibrator?.cancel()
         vibrator = null
     }
@@ -172,16 +179,8 @@ class CallForegroundService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val mgr = getSystemService(NotificationManager::class.java)
             if (mgr.getNotificationChannel(CHANNEL_ID) == null) {
-                val channel = NotificationChannel(
-                    CHANNEL_ID,
-                    "Incoming Calls",
-                    NotificationManager.IMPORTANCE_HIGH
-                )
+                val channel = NotificationChannel(CHANNEL_ID, "Incoming Calls", NotificationManager.IMPORTANCE_HIGH)
                 channel.description = "Audio/Video call ringing and in-progress state"
-                // Leave the channel's own sound/vibration at defaults or
-                // disabled — the service plays the real looped ringtone
-                // and repeating vibration itself, so a channel default
-                // sound would just double up on the first "ding".
                 channel.setSound(null, null)
                 channel.enableVibration(false)
                 mgr.createNotificationChannel(channel)
@@ -190,6 +189,7 @@ class CallForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        Log.d(TAG, "onDestroy")
         stopRingingAndVibration()
         super.onDestroy()
     }

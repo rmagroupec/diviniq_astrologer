@@ -10,6 +10,7 @@ import 'package:astrologer_app/features/service/provider/VideoCallProvider.dart'
 import 'package:astrologer_app/features/service/provider/audio_call_provider.dart';
 import 'package:astrologer_app/service/ChatCallStatusService.dart';
 import 'package:flutter/material.dart';
+import 'package:astrologer_app/service/localNotificationService.dart';
 import 'package:provider/provider.dart';
 
 class NavigationManager {
@@ -45,7 +46,7 @@ String? _currentAudioChannelId;
 
     _isShowingIncomingChat = true;
     _currentChatRequestId = requestId;
-
+await LocalNotificationService.cancelCall(channelId);
     try {
       final result = await navigatorKey.currentState?.push<String>(
         MaterialPageRoute(

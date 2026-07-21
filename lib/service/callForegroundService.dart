@@ -4,22 +4,23 @@ import 'package:flutter/services.dart';
 class CallForegroundService {
   static const _channel = MethodChannel('call_foreground_service');
 
-  static Future<void> start({
-    required int notifId,
-    required String title,
-    required String body,
-  }) async {
-    try {
-      await _channel.invokeMethod('start', {
-        'notifId': notifId,
-        'title': title,
-        'body': body,
-      });
-    } catch (e) {
-      // Non-fatal: on iOS this channel simply won't exist, and on Android
-      // a failure here should not block showing the regular notification.
-    }
+  // lib/service/callForegroundService.dart
+static Future<bool> start({
+  required int notifId,
+  required String title,
+  required String body,
+}) async {
+  try {
+    await _channel.invokeMethod('start', {
+      'notifId': notifId,
+      'title': title,
+      'body': body,
+    });
+    return true; // native service is now the source of truth for sound+vibration
+  } catch (e) {
+    return false; // bridge unreachable — Flutter's own sound must carry it
   }
+}
 
   /// Use this for any in-call content change (e.g. switching from
   /// "ringing" to "call in progress" on Accept). Re-posts through

@@ -56,6 +56,8 @@ void onNotificationAction(NotificationResponse response) async {
   }
   if (response.actionId == null || response.actionId!.isEmpty) {
     if (type == 'chat') {
+        await LocalNotificationService.cancelCall(channelId); // stop channel sound + native loop
+
       NavigationManager().showIncomingChatRequest(
         requestId: channelId,
         userName: payload['user_name'] ?? '',

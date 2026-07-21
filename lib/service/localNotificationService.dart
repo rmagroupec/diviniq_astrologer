@@ -106,54 +106,50 @@ final channel = AndroidNotificationChannel(
   /// service for the looped ringtone/non-removable binding — this only
   /// actually takes effect when the app is already foreground (see class
   /// doc above for why), and safely no-ops otherwise.
-  static Future<void> showRinging({
-    required String title,
-    required String body,
-    required Map<String, String> payload,
-    required String channelId,
-  }) async {
-    final androidDetails = AndroidNotificationDetails(
-      _callChannelId,
-      'Incoming Calls',
-      channelDescription: 'Incoming audio/video call',
-      importance: Importance.max,
-      priority: Priority.high,
-      fullScreenIntent: true,
-      category: AndroidNotificationCategory.call,
-      ongoing: true, // prevents swipe-dismiss / auto-timeout while ringing
-      autoCancel: false,
-      onlyAlertOnce: false,
-      visibility: NotificationVisibility.public,
-      actions: const [
-        AndroidNotificationAction(
-          acceptAction,
-          'Accept',
-          showsUserInterface: true, // opens the app
-        ),
-        AndroidNotificationAction(
-          rejectAction,
-          'Reject',
-          showsUserInterface: false, // stays headless — no app UI ever shown
-          cancelNotification: true,
-        ),
-      ],
-    );
+// lib/service/localNotificationService.dart
+static Future<void> showRinging({
+  required String title,
+  required String body,
+  required Map<String, String> payload,
+  required String channelId,
+}) async {
+  // Try the native path FIRST so we know whether it actually took effect.
+  final nativeHandledAudio = await CallForegroundService.start(
+    notifId: idForCall(channelId),
+    title: title,
+    body: body,
+  );
 
-    await _plugin.show(
-      idForCall(channelId),
-      title,
-      body,
-      NotificationDetails(android: androidDetails),
-      payload: payload.entries.map((e) => '${e.key}=${e.value}').join('&'),
-    );
+  final androidDetails = AndroidNotificationDetails(
+    _callChannelId,
+    'Incoming Calls',
+    channelDescription: 'Incoming audio/video call',
+    importance: Importance.max,
+    priority: Priority.high,
+    fullScreenIntent: true,
+    category: AndroidNotificationCategory.call,
+    ongoing: true,
+    autoCancel: false,
+    onlyAlertOnce: true, // <-- was false: stops FCM redelivery from re-firing the sound
+    // If native already owns the looped ringtone+vibration, this post must be silent,
+    // or the two streams fight for audio focus and one gets killed.
+    playSound: !nativeHandledAudio,
+    enableVibration: !nativeHandledAudio,
+    visibility: NotificationVisibility.public,
+    actions: const [
+      AndroidNotificationAction(acceptAction, 'Accept', showsUserInterface: true),
+      AndroidNotificationAction(rejectAction, 'Reject', showsUserInterface: false, cancelNotification: true),
+    ],
+  );
 
-    // Best-effort only — see class doc.
-    await CallForegroundService.start(
-      notifId: idForCall(channelId),
-      title: title,
-      body: body,
-    );
-  }
+  await _plugin.show(
+    idForCall(channelId),
+    title,
+    body,
+    NotificationDetails(android: androidDetails),
+    payload: payload.entries.map((e) => '${e.key}=${e.value}').join('&'),
+  );
+}
 
   /// Back-compat alias so existing call sites (main.dart) keep working.
   static Future<void> showIncomingCall({
