@@ -1,5 +1,6 @@
 import 'package:astrologer_app/core/widgets/RingingWave.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
 
 class IncomingChatRequestScreen extends StatefulWidget {
   final String userName;
@@ -18,8 +19,7 @@ class IncomingChatRequestScreen extends StatefulWidget {
 }
 
 class _IncomingChatRequestScreenState extends State<IncomingChatRequestScreen>
-    with SingleTickerProviderStateMixin {
-  // ── Functionality unchanged from the original screen ──
+   with SingleTickerProviderStateMixin {
   bool _isHandled = false;
   late final AnimationController _pulseCtrl;
 
@@ -27,10 +27,12 @@ class _IncomingChatRequestScreenState extends State<IncomingChatRequestScreen>
   void initState() {
     super.initState();
     _pulseCtrl = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
+    FlutterRingtonePlayer().playRingtone(looping: true, volume: 0.8, asAlarm: false);
   }
 
   @override
   void dispose() {
+    FlutterRingtonePlayer().stop();
     _pulseCtrl.dispose();
     super.dispose();
   }
@@ -38,12 +40,14 @@ class _IncomingChatRequestScreenState extends State<IncomingChatRequestScreen>
   void _handleAccept() {
     if (_isHandled) return;
     setState(() => _isHandled = true);
+    FlutterRingtonePlayer().stop();
     Navigator.of(context).pop('accept');
   }
 
   void _handleDecline() {
     if (_isHandled) return;
     setState(() => _isHandled = true);
+    FlutterRingtonePlayer().stop();
     Navigator.of(context).pop('decline');
   }
 

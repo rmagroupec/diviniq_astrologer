@@ -1,8 +1,9 @@
 import 'package:astrologer_app/features/modal/PujaBookingModel.dart';
+import 'package:astrologer_app/features/live/PujaLiveScreen.dart';
 import 'package:flutter/material.dart';
 import 'package:astrologer_app/core/config/theme_config.dart';
 import 'package:astrologer_app/service/apiService.dart';
-
+import 'package:astrologer_app/features/modal/PujaBookingModel.dart';
 class PoojaBookingScreen extends StatefulWidget {
   const PoojaBookingScreen({super.key});
 
@@ -39,23 +40,20 @@ class _PoojaBookingScreenState extends State<PoojaBookingScreen> {
 
     setState(() => isLoading = false);
   }
+  // SuggestedPujaScreen.dart
+
 
   Future<void> startLivePooja(PoojaBooking booking) async {
     try {
-      await ApiService().PoojaStartLive(booking.pujaBookingId.toString());
+     final res =  await ApiService().startPujaLive(booking.pujaBookingId.toString());
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text("Pooja started successfully"),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: AppTheme.divinPurple,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        );
-      }
+      if (!res.status) throw Exception(res.message);
 
-      fetchPoojaBookings();
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => PujaLiveScreen(booking: booking, agoraToken: res.agoraToken),
+    ));
+
+      
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

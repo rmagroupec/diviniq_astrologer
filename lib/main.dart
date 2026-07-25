@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:provider/provider.dart';
 import 'package:astrologer_app/features/service/provider/VideoCallProvider.dart';
+import 'package:astrologer_app/features/live/provider/PujaLiveProvider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'app.dart';
 import 'core/providers/theme_provider.dart';
@@ -56,7 +57,7 @@ void onNotificationAction(NotificationResponse response) async {
   }
   if (response.actionId == null || response.actionId!.isEmpty) {
     if (type == 'chat') {
-        await LocalNotificationService.cancelCall(channelId); // stop channel sound + native loop
+      await LocalNotificationService.cancelCall(channelId);// stop channel sound + native loop
 
       NavigationManager().showIncomingChatRequest(
         requestId: channelId,
@@ -101,6 +102,7 @@ void onNotificationAction(NotificationResponse response) async {
 
       /// 🚦 ROUTE BY TYPE
       if (type == 'chat') {
+        await LocalNotificationService.cancelCall(channelId);
         NavigationManager().openChatScreen(
           channelId: channelId,
           astroId: astroId,
@@ -226,7 +228,8 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
         ChangeNotifierProvider(create: (_) => ChatProvider()),
         ChangeNotifierProvider(create: (_) => AudioCallProvider()),
-        ChangeNotifierProvider(create: (_) => VideoCallProvider()), // still needed — see previous message
+        ChangeNotifierProvider(create: (_) => VideoCallProvider()), 
+        ChangeNotifierProvider(create: (_) => PujaLiveProvider()),// still needed — see previous message
       ],
       child: const MyApp(),
     ),

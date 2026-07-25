@@ -35,19 +35,34 @@ class CallForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Log.d(TAG, "onStartCommand action=${intent?.action}")
 
+        createChannelIfNeeded()
+        val notifId = intent?.getIntExtra(NOTIF_ID_EXTRA, 1) ?: 1
+
         if (intent?.action == ACTION_STOP) {
-            Log.d(TAG, "ACTION_STOP received")
+            // Even though we're stopping, Android requires startForeground()
+            // to be called in this onStartCommand if the service was launched
+            // via startForegroundService() — otherwise it throws
+            // ForegroundServiceDidNotStartInTimeException. Satisfy it with a
+            // throwaway notification, then immediately remove everything.
+            try {
+                val stopNotification = NotificationCompat.Builder(this, CHANNEL_ID)
+                    .setContentTitle("Call ended")
+                    .setSmallIcon(applicationInfo.icon)
+                    .build()
+                startForeground(notifId, stopNotification)
+            } catch (e: Exception) {
+                // Already in foreground or already stopped — safe to ignore.
+                Log.e(TAG, "startForeground (stop-path) failed: ${e.message}")
+            }
+
             stopRingingAndVibration()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
 
-        val notifId = intent?.getIntExtra(NOTIF_ID_EXTRA, 1) ?: 1
         val title = intent?.getStringExtra(TITLE_EXTRA) ?: "Call"
         val body = intent?.getStringExtra(BODY_EXTRA) ?: ""
-
-        createChannelIfNeeded()
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)

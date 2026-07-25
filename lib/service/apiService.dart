@@ -8,6 +8,7 @@ import 'package:astrologer_app/model/AstrologerLiveEventsListModel.dart';
 import 'package:astrologer_app/model/AstrologerWalletModel.dart'  as model;
 import 'package:astrologer_app/model/AstrologerWalletModel.dart';
 import 'package:astrologer_app/model/BankAccountRequestModel.dart';
+import 'package:astrologer_app/model/PujaLiveStartResponse.dart';
 import 'package:astrologer_app/model/NotificationModel.dart';
 import 'package:astrologer_app/model/PriceIncreaseRequestModel.dart';
 import 'package:astrologer_app/model/VideoCallHistoryModel.dart';
@@ -352,16 +353,15 @@ Future<model.TransactionListResponse1> GetAstrologerWalletTransaction() async {
     return WeeklyRankingResponse.fromJson(jsonDecode(response.body));
   }
 
-  Future<AstrologerWalletResponse> PoojaStartLive(String  pujaID) async {
-    final response = await _client.post(
-      "astrologer_api/astrologer_wallet",
-      {"puja_id":pujaID},
-
-      isAuthRequired: true,
-    );
-    print(response.body);
-    return AstrologerWalletResponse.fromJson(jsonDecode(response.body));
-  }
+  // apiService.dart
+Future<PujaLiveStartResponse> startPujaLive(String pujaBookingId) async {
+  final response = await _client.post(
+    "astrologer_api/puja_live_start",   // <-- correct endpoint, confirm exact path with backend
+    {"puja_booking_id": pujaBookingId},
+    isAuthRequired: true,
+  );
+  return PujaLiveStartResponse.fromJson(jsonDecode(response.body));
+}
    Future<http.Response> UpdatePhoneNumberFunc(dynamic data) async {
     final response = await _client.post(
       "astrologer_api/astrologer_update_number",

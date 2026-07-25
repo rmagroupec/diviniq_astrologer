@@ -32,7 +32,7 @@ class HomeIconGrid extends StatelessWidget {
       {"icon": "chat.svg", "label": "Chat","page": MainReportsScreen(page: "chat",)},
       {"icon": "videocall.svg", "label": "Video Call","page": MainReportsScreen(page: "video",)},
       
-      {"icon": "live.svg", "label": "Go Live", "page":LiveEventListScreen()},
+      // {"icon": "live.svg", "label": "Go Live", "page":LiveEventListScreen()},
       {"icon": "phone.svg", "label": "Waitlist","page": Waitlistscreen()},
       {"icon": "chat_assistant.svg", "label": "Assistant", "page":SupportChatScreen()},
       {"icon": "puja.svg", "label": "Pooja", "page":PoojaBookingScreen()},
