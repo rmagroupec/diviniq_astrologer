@@ -48,8 +48,11 @@ class VideoCallProvider extends ChangeNotifier {
   double _maxMinutesKnown = 0;
   Timer? _sessionTimer;
 
-  static const _endStatuses = {'end_astro', 'end_user', 'reject_user', 'wallet_empty', 'rejected'};
-
+ // was: {'end_astro', 'end_user', 'wallet_empty', 'rejected'}
+static const _endStatuses = {
+  'end_astro', 'end_user', 'reject_astro', 'reject_user',
+  'wallet_empty', 'rejected', 'missed', 'timeout', 'cancelled',
+};
   final ChatService _chatService = ChatService();
   final CallStatusService _callStatusService = CallStatusService();
   StreamSubscription? _callSessionSub;
@@ -483,12 +486,8 @@ _statusPollTimer = null;
     super.dispose();
     
   }
-  void forceEnd(String reason) {
-  // if (_sessionEnded) return;
-  // _endReason = reason;
-  // _sessionEnded = true;
-  _statusPollTimer?.cancel();
-_statusPollTimer = null;
-  _safeNotify();
+ void forceEnd(String reason) {
+  if (_isEnded) return;
+  endLocalCall(notifyBackend: false, reason: reason);
 }
 }

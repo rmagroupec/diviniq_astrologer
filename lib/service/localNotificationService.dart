@@ -1,26 +1,35 @@
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'callForegroundService.dart';
+// lib/service/localNotificationService.dart  — FULL REPLACEMENT
+//
+// WHAT WAS WRONG IN THE PREVIOUS VERSION
+// --------------------------------------
+// 1. TWO `_callChannelId` declarations in one class (`incoming_call_v2`
+//    commented out at the top, `incoming_call_v3` declared halfway down the
+//    class body) plus a stray, orphaned `final channel = AndroidNotificationChannel(...)`
+//    sitting loose in the class body. That loose one is the ONLY one with
+//    `sound: RawResourceAndroidNotificationSound('call_ringtone')` — and it
+//    is never passed to createNotificationChannel(). The channel actually
+//    registered is the `const channel` inside initialize(), which has no
+//    custom sound. So the custom ringtone was silently never applied.
+// 2. `cancelCall()` called `CallForegroundService.stop()`, which goes over
+//    the MethodChannel registered ONLY in MainActivity.configureFlutterEngine.
+//    From the FCM background isolate or the notification-action isolate,
+//    MainActivity's engine does not exist, the invoke throws, and the
+//    `catch (_) {}` in callForegroundService.dart swallows it. Net effect:
+//    rejecting from the notification while the app was backgrounded stopped
+//    NOTHING natively and the looped MediaPlayer rang forever. Fixed on the
+//    native side (see CallActionReceiver.kt) — the notification's own
+//    Reject action now stops the service via a broadcast, with zero Flutter
+//    involvement, so it works even when no Dart isolate is alive.
+// 3. The payload used the `k=v&k=v` codec that corrupted image URLs and
+//    frequently lost `channel_id`. Now uses CallPayload (JSON).
+// 4. channelId was never passed to the native service, so native had no way
+//    to signal RTDB on reject. It is now passed through.
 
-/// DROP-IN REPLACEMENT for lib/service/localNotificationService.dart
-///
-/// KEY FIX vs the previous version: showRinging() now ALWAYS posts through
-/// flutter_local_notifications directly (with Accept/Reject actions +
-/// fullScreenIntent), because that is a REAL registered Flutter plugin and
-/// therefore reachable from every Dart isolate Flutter creates — including
-/// firebaseMessagingBackgroundHandler's background isolate AND
-/// onDidReceiveBackgroundNotificationResponse's dedicated action isolate
-/// (both proven working in this app already, e.g. SharedPreferences calls
-/// inside firebaseMessagingBackgroundHandler already succeed today).
-///
-/// CallForegroundService (native, via callForegroundService.dart's
-/// MethodChannel) is called ADDITIONALLY, best-effort, for the enhanced
-/// non-removable/looped-ringtone experience — but that channel is NOT a
-/// registered plugin, so it is ONLY reachable while MainActivity's engine
-/// is alive (i.e. app already foreground). It silently no-ops otherwise
-/// (see callForegroundService.dart's try/catch) — that's fine, because
-/// flutter_local_notifications above already guarantees the notification,
-/// ringing sound, full-screen UI, and Accept/Reject buttons show up
-/// correctly in EVERY app state on its own.
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+import 'callForegroundService.dart';
+import 'call_payload.dart';
+
 class LocalNotificationService {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -28,12 +37,28 @@ class LocalNotificationService {
   static const String acceptAction = 'ACCEPT_CALL';
   static const String rejectAction = 'REJECT_CALL';
 
-  // static const String _callChannelId = 'incoming_call_v2';
+  /// SINGLE source of truth. Must match CallForegroundService.CHANNEL_ID in
+  /// Kotlin. Bump the suffix whenever the channel's sound/vibration config
+  /// changes — Android will not mutate an existing channel.
+  static const String callChannelId = 'incoming_call_v5';
 
-  /// Deterministic id so ringing/active/timer/cancel all target the same
-  /// notification instead of stacking new ones. channelId is already
-  /// unique per call in your Firebase schema.
-  static int idForCall(String channelId) => channelId.hashCode & 0x7fffffff;
+  /// FIXED notification id. Must match CallForegroundService.CALL_NOTIF_ID
+  /// in Kotlin.
+  ///
+  /// ⚠️ This replaces `channelId.hashCode`, which was a real bug:
+  /// Dart's String.hashCode is NOT guaranteed stable across processes. The
+  /// ringing notification is posted from the FCM background isolate; if that
+  /// process died before the user tapped Reject, the fresh process computed a
+  /// DIFFERENT id and `_plugin.cancel(differentId)` cancelled nothing at all.
+  /// The notification stayed on screen and the call was never resolved —
+  /// exactly the "reject doesn't hide the notification" symptom.
+  ///
+  /// Only one call can ring at a time, so a constant is correct here and
+  /// removes the entire class of bug.
+  static const int callNotifId = 424242;
+
+  /// Kept for source compatibility with existing call sites.
+  static int idForCall(String channelId) => callNotifId;
 
   static Future<void> initialize(
     Function(NotificationResponse) onAction,
@@ -44,18 +69,29 @@ class LocalNotificationService {
     await _plugin.initialize(
       initSettings,
       onDidReceiveNotificationResponse: onAction,
-      onDidReceiveBackgroundNotificationResponse: onAction, // required for BG/killed taps
+      onDidReceiveBackgroundNotificationResponse: onAction,
     );
 
+    // ONE channel definition, actually registered, with the custom sound.
+    // Requires android/app/src/main/res/raw/call_ringtone.mp3 to exist.
+    // NOTE: no `sound:` and playSound: false.
+    //
+    // The previous version pointed at RawResourceAndroidNotificationSound(
+    // 'call_ringtone'). If android/app/src/main/res/raw/call_ringtone.mp3 does
+    // not exist, Android creates the channel with a broken sound URI and the
+    // notification is SILENT — with no error anywhere. That was one half of
+    // "ringtone not playing".
+    //
+    // CallForegroundService now plays the phone's DEFAULT RINGTONE on a loop
+    // itself, so this channel must stay silent or you get a one-shot "ding"
+    // fighting the loop for audio focus.
     const channel = AndroidNotificationChannel(
-      _callChannelId,
+      callChannelId,
       'Incoming Calls',
-      description: 'Audio/Video call ringing',
+      description: 'Audio/video/chat call ringing',
       importance: Importance.max,
-      playSound: true,
-      audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
-      enableVibration: true,
-      vibrationPattern: null, // null = OS default repeating pattern
+      playSound: false,
+      enableVibration: false,
     );
 
     await _plugin
@@ -64,21 +100,7 @@ class LocalNotificationService {
         ?.createNotificationChannel(channel);
   }
 
-  static const String _callChannelId = 'incoming_call_v3'; // bumped — forces Android to recreate the channel with the new sound
-
-final channel = AndroidNotificationChannel( 
-  _callChannelId,
-  'Incoming Calls',
-  description: 'Audio/Video call ringing',
-  importance: Importance.max,
-  playSound: true,
-  sound: RawResourceAndroidNotificationSound('call_ringtone'), // <-- real ringtone, not default ding
-  audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
-  enableVibration: true,
-  vibrationPattern: null,
-);
-
-  /// Generic (non-call) notification — unchanged.
+  /// Generic (non-call) notification — unchanged behaviour.
   static Future<void> show({
     required String title,
     required String body,
@@ -89,99 +111,96 @@ final channel = AndroidNotificationChannel(
       'Incoming Chat',
       importance: Importance.max,
       priority: Priority.high,
-      fullScreenIntent: true,
-      ticker: 'ticker',
     );
-    const notificationDetails = NotificationDetails(android: androidDetails);
-    await _plugin.show(id, title, body, notificationDetails);
+    const details = NotificationDetails(android: androidDetails);
+    await _plugin.show(id, title, body, details);
   }
 
-  /// STEP 1 of a call's lifecycle: ringing, unanswered.
+  /// STEP 1 — ringing, unanswered.
   ///
-  /// Guaranteed path (works in foreground/background/killed): posts a
-  /// full-screen, ongoing, Accept/Reject notification via
-  /// flutter_local_notifications.
-  ///
-  /// Best-effort enhancement: ALSO tries to start the native foreground
-  /// service for the looped ringtone/non-removable binding — this only
-  /// actually takes effect when the app is already foreground (see class
-  /// doc above for why), and safely no-ops otherwise.
-// lib/service/localNotificationService.dart
-static Future<void> showRinging({
-  required String title,
-  required String body,
-  required Map<String, String> payload,
-  required String channelId,
-}) async {
-  // Try the native path FIRST so we know whether it actually took effect.
-  final nativeHandledAudio = await CallForegroundService.start(
-    notifId: idForCall(channelId),
-    title: title,
-    body: body,
-  );
+  /// Native foreground service is started FIRST so we know whether it took
+  /// effect; if it did, this notification must be posted SILENTLY or the two
+  /// audio streams fight for focus and Android kills one of them.
+  static Future<void> showRinging({
+    required String title,
+    required String body,
+    required Map<String, dynamic> payload,
+    required String channelId,
+  }) async {
+    final nativeOwnsAudio = await CallForegroundService.start(
+      notifId: idForCall(channelId),
+      channelId: channelId,
+      type: payload['type']?.toString() ?? '',
+      title: title,
+      body: body,
+    );
 
-  final androidDetails = AndroidNotificationDetails(
-    _callChannelId,
-    'Incoming Calls',
-    channelDescription: 'Incoming audio/video call',
-    importance: Importance.max,
-    priority: Priority.high,
-    fullScreenIntent: true,
-    category: AndroidNotificationCategory.call,
-    ongoing: true,
-    autoCancel: false,
-    onlyAlertOnce: true, // <-- was false: stops FCM redelivery from re-firing the sound
-    // If native already owns the looped ringtone+vibration, this post must be silent,
-    // or the two streams fight for audio focus and one gets killed.
-    playSound: !nativeHandledAudio,
-    enableVibration: !nativeHandledAudio,
-    visibility: NotificationVisibility.public,
-    actions: const [
-      AndroidNotificationAction(acceptAction, 'Accept', showsUserInterface: true),
-      AndroidNotificationAction(rejectAction, 'Reject', showsUserInterface: false, cancelNotification: true),
-    ],
-  );
+    final androidDetails = AndroidNotificationDetails(
+      callChannelId,
+      'Incoming Calls',
+      channelDescription: 'Incoming audio/video/chat call',
+      importance: Importance.max,
+      priority: Priority.high,
+      fullScreenIntent: true,
+      category: AndroidNotificationCategory.call,
+      ongoing: true,
+      autoCancel: false,
+      // Stops FCM redelivery of the same call from re-firing the sound.
+      onlyAlertOnce: true,
+      playSound: !nativeOwnsAudio,
+      enableVibration: !nativeOwnsAudio,
+      visibility: NotificationVisibility.public,
+      timeoutAfter: 120000, // hard OS-level backstop matching the backend
+      actions: const [
+        AndroidNotificationAction(
+          acceptAction,
+          'Accept',
+          showsUserInterface: true,
+        ),
+        AndroidNotificationAction(
+          rejectAction,
+          'Reject',
+          showsUserInterface: false,
+          cancelNotification: true,
+        ),
+      ],
+    );
 
-  await _plugin.show(
-    idForCall(channelId),
-    title,
-    body,
-    NotificationDetails(android: androidDetails),
-    payload: payload.entries.map((e) => '${e.key}=${e.value}').join('&'),
-  );
-}
+    await _plugin.show(
+      idForCall(channelId),
+      title,
+      body,
+      NotificationDetails(android: androidDetails),
+      payload: CallPayload.encode(payload),
+    );
+  }
 
-  /// Back-compat alias so existing call sites (main.dart) keep working.
+  /// Back-compat alias for existing call sites.
   static Future<void> showIncomingCall({
     required String title,
     required String body,
-    required Map<String, String> payload,
+    required Map<String, dynamic> payload,
   }) async {
-    final channelId = payload['channel_id'] ?? '';
     await showRinging(
       title: title,
       body: body,
       payload: payload,
-      channelId: channelId,
+      channelId: payload['channel_id']?.toString() ?? '',
     );
   }
 
-  /// STEP 2: after Accept, the call is live. Swap the SAME notification id
-  /// to a silent "in progress" state — no gap, no flicker, no duplicate.
-  /// This runs on the Accept path, which always fully opens the app
-  /// (MainActivity boots, engine alive), so the native bridge IS reachable
-  /// here — this call reliably takes effect, unlike showRinging's version.
+  /// STEP 2 — call is live. Silent, ongoing.
   static Future<void> showActiveCall({
     required String channelId,
     required String title,
     String body = 'Ongoing call',
   }) async {
     final androidDetails = AndroidNotificationDetails(
-      _callChannelId,
+      callChannelId,
       'Incoming Calls',
       channelDescription: 'Active call',
-      importance: Importance.high,
-      priority: Priority.high,
+      importance: Importance.low, // no heads-up, no sound, no re-alert
+      priority: Priority.low,
       ongoing: true,
       autoCancel: false,
       onlyAlertOnce: true,
@@ -204,8 +223,7 @@ static Future<void> showRinging({
     );
   }
 
-  /// STEP 2b: live, OS-ticked chronometer once real elapsed time is known.
-  /// See FOREGROUND_SERVICE_SETUP.md section 4 for how whenMillis is derived.
+  /// STEP 2b — OS-ticked chronometer.
   static Future<void> startTimer({
     required String channelId,
     required String title,
@@ -220,11 +238,28 @@ static Future<void> showRinging({
     );
   }
 
-  /// STEP 3: the ONLY exit point. Call this exclusively from the Firebase
-  /// call-status listener when status becomes a terminal state
-  /// (ended/declined/cancelled/missed/timeout/busy).
+  /// STEP 3 — terminal. Removes the notification AND stops the native ring.
+  ///
+  /// Both legs are attempted unconditionally. The native leg is best-effort
+  /// from a background isolate (see file header), which is exactly why
+  /// CallActionReceiver.kt exists as the guaranteed path.
   static Future<void> cancelCall(String channelId) async {
-    await _plugin.cancel(idForCall(channelId));
-    await CallForegroundService.stop();
+    try {
+      await _plugin.cancel(idForCall(channelId));
+    } catch (_) {}
+    try {
+      await CallForegroundService.stop();
+    } catch (_) {}
+  }
+
+  /// Nuclear option — used on cold start to clear any call notification left
+  /// behind by a process that was killed mid-call.
+  static Future<void> cancelAllCallNotifications() async {
+    try {
+      await _plugin.cancelAll();
+    } catch (_) {}
+    try {
+      await CallForegroundService.stop();
+    } catch (_) {}
   }
 }

@@ -33,8 +33,11 @@ class AudioCallProvider extends ChangeNotifier {
   bool _isElapsedMode = true;
   double _maxMinutesKnown = 0; // set once a remaining-mode correction lands
   Timer? _sessionTimer;
-
-  static const _endStatuses = {'end_astro', 'end_user', 'wallet_empty', 'rejected', 'reject_user'};
+// was: {'end_astro', 'end_user', 'wallet_empty', 'rejected'}
+static const _endStatuses = {
+  'end_astro', 'end_user', 'reject_astro', 'reject_user',
+  'wallet_empty', 'rejected', 'missed', 'timeout', 'cancelled',
+};
 
   bool _sessionEnded = false;
   String _endReason = "Call has ended.";

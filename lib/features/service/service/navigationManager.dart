@@ -10,6 +10,7 @@ import 'package:astrologer_app/features/service/provider/VideoCallProvider.dart'
 import 'package:astrologer_app/features/service/provider/audio_call_provider.dart';
 import 'package:astrologer_app/service/ChatCallStatusService.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
 import 'package:astrologer_app/service/localNotificationService.dart';
 import 'package:provider/provider.dart';
 
@@ -74,6 +75,20 @@ await LocalNotificationService.cancelCall(channelId);
         userAvatar: userAvatar,
       );
     }
+    else {
+      // ◀── ADD THIS ENTIRE BRANCH. It did not exist.
+      //
+      // Covers 'decline' AND a null result (back gesture, system dismissal).
+      // Anything that is not an explicit accept is a decline — never a
+      // silent drop. Previously this fell off the end of the method and the
+      // backend heard nothing, so its 120s watchdog logged a missed call.
+      try { await FlutterRingtonePlayer().stop(); } catch (_) {}
+      await LocalNotificationService.cancelCall(channelId);
+      await callStatusService.updateCallStatus(
+        channelId: channelId,
+        status: 'reject_astro',
+      );
+    }
     } finally {
       _isShowingIncomingChat = false;
       _currentChatRequestId = null;
@@ -115,6 +130,20 @@ await LocalNotificationService.cancelCall(channelId);
 
       openVideoCallScreen(channelId: channelId,token: token,);
     }
+    else {
+      // ◀── ADD THIS ENTIRE BRANCH. It did not exist.
+      //
+      // Covers 'decline' AND a null result (back gesture, system dismissal).
+      // Anything that is not an explicit accept is a decline — never a
+      // silent drop. Previously this fell off the end of the method and the
+      // backend heard nothing, so its 120s watchdog logged a missed call.
+      try { await FlutterRingtonePlayer().stop(); } catch (_) {}
+      await LocalNotificationService.cancelCall(channelId);
+      await callStatusService.updateCallStatus(
+        channelId: channelId,
+        status: 'reject_astro',
+      );
+    }
   } finally {
     _isShowingIncomingVideo = false;
     _currentVideoChannelId = null;
@@ -155,6 +184,20 @@ Future<void> showIncomingAudioCall({
 
       openAudioCallScreen(channelId: channelId, token: token);
     }
+    else {
+      // ◀── ADD THIS ENTIRE BRANCH. It did not exist.
+      //
+      // Covers 'decline' AND a null result (back gesture, system dismissal).
+      // Anything that is not an explicit accept is a decline — never a
+      // silent drop. Previously this fell off the end of the method and the
+      // backend heard nothing, so its 120s watchdog logged a missed call.
+      try { await FlutterRingtonePlayer().stop(); } catch (_) {}
+      await LocalNotificationService.cancelCall(channelId);
+      await callStatusService.updateCallStatus(
+        channelId: channelId,
+        status: 'reject_astro',
+      );
+    }   
   } finally {
     _isShowingIncomingAudio = false;
     _currentAudioChannelId = null;

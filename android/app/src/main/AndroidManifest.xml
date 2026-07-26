@@ -19,8 +19,10 @@
 <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
 <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
 <uses-permission android:name="android.permission.VIBRATE"/>
-<uses-permission android:name="android.permission.WAKE_LOCK"/>
+<uses-permission android:name="android.permission.WAKE_LOCK"/>  
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
 
@@ -43,7 +45,7 @@
                  the Android process has started. This theme is visible to the user
                  while the Flutter UI initializes. After that, this theme continues
                  to determine the Window background behind the Flutter UI. -->
-
+            
             
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
@@ -54,10 +56,22 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
+        <receiver
+                android:name=".CallActionReceiver"
+                android:enabled="true"
+                android:exported="false">
+                <intent-filter>
+                    <action android:name="com.astrologer.diviniq.CALL_REJECT" />
+                    <action android:name="com.astrologer.diviniq.CALL_TIMEOUT" />
+                </intent-filter>
+            </receiver>
        <service
             android:name=".CallForegroundService"
-            android:foregroundServiceType="microphone|camera|dataSync"
-            android:exported="false" />
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="phoneCall|microphone|camera" />
         <service
             android:name=".MyFirebaseMessagingService"
             android:exported="false">

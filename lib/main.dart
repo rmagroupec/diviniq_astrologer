@@ -120,7 +120,7 @@ void onNotificationAction(NotificationResponse response) async {
     );
     NavigationManager().openAudioCallScreen(
       channelId: channelId,
-      token: payload['fb_channel_id']!,
+      token: payload['fb_channel_id']?? '',
     );
   }
 
@@ -132,7 +132,7 @@ void onNotificationAction(NotificationResponse response) async {
     );
     NavigationManager().openVideoCallScreen(
       channelId: channelId,
-      token: payload['fb_channel_id']!,
+      token: payload['fb_channel_id'] ?? '',
     );
   }
   break;

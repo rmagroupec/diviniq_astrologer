@@ -266,8 +266,11 @@ final _storage = const FlutterSecureStorage();
   Timer? _timer;
   StreamSubscription? _callSessionSub;
 
-  static const _endStatuses = {'end_astro', 'end_user', 'wallet_empty', 'rejected'};
-
+ // was: {'end_astro', 'end_user', 'wallet_empty', 'rejected'}
+static const _endStatuses = {
+  'end_astro', 'end_user', 'reject_astro', 'reject_user',
+  'wallet_empty', 'rejected', 'missed', 'timeout', 'cancelled',
+};
   void _listenCallSession() {
     if (_groupId == null) return;
     _callSessionSub?.cancel();
